@@ -1,0 +1,21 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>WebSignal · Проверка трекера</title><style>*{box-sizing:border-box}body{font:16px/1.5 system-ui;background:#f4f6f2;color:#18291e;margin:0;padding:7vh 18px}main{max-width:580px;background:white;padding:clamp(22px,6vw,48px);border:1px solid #d6dfd6;border-radius:18px;margin:auto}h1{line-height:1.15}input,button{padding:12px;border:1px solid #aeb9af;border-radius:8px;font:inherit}input{display:block;width:100%;margin:5px 0 16px}button{cursor:pointer;background:#21432d;color:#fff;margin:3px}button:disabled{opacity:.5}#status{background:#eff6ed;padding:12px;border-radius:7px}</style>
+<main><b>WebSignal</b><h1>Проверка трекера</h1><p>Разместите эту страницу на подключённом домене. Адрес сервиса и идентификатор указаны в кабинете.</p>
+<form id="config"><label>Адрес сервиса<input type="url" name="service" required></label><label>Идентификатор сайта<input name="site" required pattern="[a-fA-F0-9-]{36}"></label><button>Подключить трекер</button></form>
+<p role="status" id="status">Трекер не подключён.</p><button id="yes" disabled>Разрешить аналитику</button><button id="no" disabled>Отозвать согласие</button><button id="reload" disabled>Обновить страницу</button></main>
+<script>
+const form=document.querySelector('form'), statusBox=document.querySelector('#status'),yes=document.querySelector('#yes'),no=document.querySelector('#no'),reload=document.querySelector('#reload');
+const config=new URLSearchParams(location.search);
+form.service.value=config.get('service')||location.origin;form.site.value=config.get('site')||'';
+function mount(){
+ if(!form.reportValidity())return;
+ const s=new URL(form.service.value);if(!['http:','https:'].includes(s.protocol))return;
+ const script=document.createElement('script');script.dataset.site=form.site.value;script.dataset.consent='manual';script.src=s.origin+'/tracker.js';script.referrerPolicy='no-referrer';
+ script.onload=()=>{if(!window.WebSignal){statusBox.textContent='Не удалось инициализировать трекер.';return;}yes.disabled=no.disabled=reload.disabled=false;statusBox.textContent=navigator.globalPrivacyControl?'В браузере включён запрет на отслеживание.':window.WebSignal.getConsent()?'Согласие сохранено. Отправляем просмотр…':'Трекер подключён. Ожидается согласие.';};
+ script.onerror=()=>statusBox.textContent='Не удалось загрузить tracker.js. Проверьте адрес сервиса и доступ к нему.';
+ document.head.append(script);
+}
+addEventListener('kontur:result',e=>{statusBox.textContent=e.detail.ok?'Сервер принял просмотр. Он доступен в статистике сайта.':'Сервер не принял событие. Проверьте домен, идентификатор и доступность сервиса.';});
+form.onsubmit=e=>{e.preventDefault();location.search=new URLSearchParams(new FormData(form)).toString();};
+yes.onclick=()=>window.WebSignal.setConsent(true);no.onclick=()=>{window.WebSignal.setConsent(false);statusBox.textContent='Согласие отозвано. Идентификатор удалён.';};reload.onclick=()=>location.reload();
+if(form.site.value)mount();
+</script></html>
